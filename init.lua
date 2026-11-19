@@ -645,25 +645,27 @@ require('mason-lspconfig').setup()
 --
 --  If you want to override the default filetypes that your language server will attach to you can
 --  define the property 'filetypes' to the map in question.
-local mason_registry = require 'mason-registry'
-local vue_language_server_path = mason_registry.get_package('vue-language-server'):get_install_path() .. '/node_modules/@vue/language-server'
+local vue_language_server_path = vim.fn.stdpath 'data' .. '/mason/packages/vue-language-server/node_modules/@vue/language-server'
 local servers = {
   rust_analyzer = {
-    ['rust-analyzer'] = {
-      checkOnSave = {
-        command = 'clippy',
-        enable = true,
-        extraArgs = { '--target-dir', './rust-analyzer-target' },
+    settings = {
+      ['rust-analyzer'] = {
+        checkOnSave = {
+          command = 'clippy',
+          enable = true,
+          extraArgs = { '--target-dir', './rust-analyzer-target' },
+        },
       },
     },
   },
+  -- ts_ls handles <script> in .vue files via @vue/typescript-plugin; vue_ls forwards to it.
   ts_ls = {
     init_options = {
       plugins = {
         {
           name = '@vue/typescript-plugin',
           location = vue_language_server_path,
-          languages = { 'vue', 'typescript' },
+          languages = { 'vue' },
         },
       },
     },
@@ -723,38 +725,18 @@ require('neodev').setup()
 local capabilities = vim.lsp.protocol.make_client_capabilities()
 capabilities = require('cmp_nvim_lsp').default_capabilities(capabilities)
 
--- Ensure the servers above are installed
-local mason_lspconfig = require 'mason-lspconfig'
+-- Merge our overrides on top of nvim-lspconfig's defaults (lsp/<name>.lua).
+-- mason-lspconfig's automatic_enable then calls vim.lsp.enable() for each installed server,
+-- so every client starts with the same config regardless of which filetype is opened first.
+vim.lsp.config('*', { capabilities = capabilities })
+for name, config in pairs(servers) do
+  vim.lsp.config(name, config)
+end
 
-mason_lspconfig.setup {
+-- Ensure the servers above are installed
+require('mason-lspconfig').setup {
   ensure_installed = vim.tbl_keys(servers),
 }
-
--- IMPORTANT: Add this AFTER your mason-lspconfig.setup() and capabilities setup
--- This ensures ts_ls attaches to .vue files (required for Neovim 0.11+)
-vim.api.nvim_create_autocmd('FileType', {
-  pattern = 'vue',
-  callback = function(args)
-    local root_dir = vim.fs.root(args.buf, { 'package.json', 'tsconfig.json', 'jsconfig.json' })
-
-    -- Copy init_options from servers table
-    local init_options = vim.deepcopy(servers.ts_ls.init_options)
-
-    -- Ensure plugin location is set
-    local mason_path = vim.fn.stdpath 'data' .. '/mason/packages/vue-language-server/node_modules/@vue/language-server'
-    if vim.fn.isdirectory(mason_path) == 1 then
-      init_options.plugins[1].location = mason_path
-    end
-
-    vim.lsp.start {
-      name = 'ts_ls',
-      cmd = { 'typescript-language-server', '--stdio' },
-      root_dir = root_dir,
-      init_options = init_options,
-      capabilities = capabilities, -- Should be defined earlier in your config
-    }
-  end,
-})
 
 -- mason_lspconfig.setup_handlers {
 --   function(server_name)
