@@ -1,14 +1,21 @@
 return {
   'stevearc/oil.nvim',
-  opts = {},
   -- Optional dependencies
   dependencies = { 'nvim-tree/nvim-web-devicons' },
-  vim.keymap.set('n', '-', '<CMD>Oil --float<CR>', { desc = 'Open parent directory' }),
   config = function()
     require('oil').setup {
       view_options = {
         show_hidden = true,
       },
+      -- Border defaults to `vim.o.winborder` (empty = none), and the float title
+      -- (the directory path) is only drawn when the window has a border.
+      float = {
+        border = 'rounded',
+      },
+      confirmation = { border = 'rounded' },
+      progress = { border = 'rounded' },
+      ssh = { border = 'rounded' },
+      keymaps_help = { border = 'rounded' },
       keymaps = {
         ['g?'] = 'actions.show_help',
         ['<CR>'] = 'actions.select',
@@ -28,5 +35,6 @@ return {
         ['g\\'] = 'actions.toggle_trash',
       },
     }
+    vim.keymap.set('n', '-', '<CMD>Oil --float<CR>', { desc = 'Open parent directory' })
   end,
 }
