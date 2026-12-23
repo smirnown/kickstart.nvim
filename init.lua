@@ -401,25 +401,54 @@ local function toggle_fold_at(motion)
   vim.fn.winrestview(view)
 end
 
+-- In Vue files, level 1 is the whole <script>, <template> or <style> block
+local function in_vue_section(max_level)
+  return vim.bo.filetype == 'vue' and vim.fn.foldlevel '.' <= max_level and not vim.fn.getline('.'):match '^<'
+end
+
+local function toggle_fold()
+  local is_open = vim.fn.foldclosed '.' == -1
+  local on_blank = vim.fn.getline('.'):match '^%s*$'
+  if is_open and (on_blank or in_vue_section(1)) then
+    toggle_fold_at 'zj'
+  else
+    vim.cmd('normal! ' .. (vim.v.count > 0 and vim.v.count or '') .. 'za')
+  end
+end
+
+vim.keymap.set('n', 'za', toggle_fold, { desc = 'Toggle fold (next fold when not in a smaller one)' })
 vim.keymap.set('n', 'zan', function()
   toggle_fold_at 'zj'
 end, { desc = 'Toggle next fold' })
 vim.keymap.set('n', 'zap', function()
   toggle_fold_at 'zk'
 end, { desc = 'Toggle previous fold' })
-
-vim.keymap.set('n', 'za', function()
-  local line = vim.fn.getline '.'
-  local is_open = vim.fn.foldclosed '.' == -1
-  local on_blank = line:match '^%s*$'
-  -- In Vue files, level 1 is the whole <script>, <template> or <style> block
-  local only_in_section = vim.bo.filetype == 'vue' and vim.fn.foldlevel '.' == 1 and not line:match '^<'
-  if is_open and (on_blank or only_in_section) then
-    toggle_fold_at 'zj'
-  else
-    vim.cmd('normal! ' .. (vim.v.count > 0 and vim.v.count or '') .. 'za')
+vim.keymap.set('n', 'zao', function()
+  if vim.fn.foldlevel '.' == 0 then
+    return
   end
-end, { desc = 'Toggle fold (next fold when not in a smaller one)' })
+  if vim.fn.foldclosed '.' ~= -1 then
+    vim.cmd 'normal! zv'
+    return
+  end
+  -- The only outer fold here is the whole section, so leave it alone
+  if in_vue_section(2) then
+    toggle_fold()
+    return
+  end
+
+  -- Closing with a count also closes the inner fold, so use it only to find the outer one
+  local view = vim.fn.winsaveview()
+  vim.cmd 'normal! 2zc'
+  local outer_start, outer_end = vim.fn.foldclosed '.', vim.fn.foldclosedend '.'
+  vim.cmd 'normal! zv'
+  vim.fn.cursor(outer_start, 1)
+  -- Inner folds can start on the same line, so close until the outer one is reached
+  while vim.fn.foldclosedend '.' < outer_end do
+    vim.cmd 'normal! zc'
+  end
+  vim.fn.winrestview(view)
+end, { desc = 'Toggle outer fold' })
 
 -- [[ Basic Keymaps ]]
 
