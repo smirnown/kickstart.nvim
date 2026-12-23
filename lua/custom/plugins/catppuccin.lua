@@ -34,7 +34,14 @@ return {
         operators = {},
       },
       color_overrides = {},
-      custom_highlights = {},
+      custom_highlights = function(colors)
+        return {
+          -- Sticky header (nvim-treesitter-context)
+          TreesitterContext = { bg = colors.surface0 },
+          TreesitterContextLineNumber = { fg = colors.lavender, bg = colors.surface0 },
+          TreesitterContextBottom = { sp = colors.lavender, style = { 'underline' } },
+        }
+      end,
       integrations = {
         cmp = true,
         gitsigns = true,
