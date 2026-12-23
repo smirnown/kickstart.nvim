@@ -363,6 +363,11 @@ vim.o.expandtab = true
 vim.o.softtabstop = 4
 vim.o.shiftwidth = 4
 
+-- Fold code using Treesitter
+vim.o.foldmethod = 'expr'
+vim.o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+vim.o.foldlevelstart = 99 -- open files with everything unfolded
+
 -- [[ Basic Keymaps ]]
 
 -- Keymaps for better default experience
