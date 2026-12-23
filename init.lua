@@ -379,8 +379,47 @@ vim.o.shiftwidth = 4
 
 -- Fold code using Treesitter
 vim.o.foldmethod = 'expr'
-vim.o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+function _G.fold_expr()
+  -- Vue folds need the injected TypeScript tree to be parsed first
+  if vim.v.lnum == 1 and vim.bo.filetype == 'vue' then
+    local parser = vim.treesitter.get_parser(0, nil, { error = false })
+    if parser then
+      parser:parse(true)
+    end
+  end
+  return vim.treesitter.foldexpr()
+end
+vim.o.foldexpr = 'v:lua.fold_expr()'
 vim.o.foldlevelstart = 99 -- open files with everything unfolded
+
+local function toggle_fold_at(motion)
+  local view = vim.fn.winsaveview()
+  vim.cmd('normal! ' .. motion)
+  if vim.fn.line '.' ~= view.lnum then
+    vim.cmd 'normal! za'
+  end
+  vim.fn.winrestview(view)
+end
+
+vim.keymap.set('n', 'zan', function()
+  toggle_fold_at 'zj'
+end, { desc = 'Toggle next fold' })
+vim.keymap.set('n', 'zap', function()
+  toggle_fold_at 'zk'
+end, { desc = 'Toggle previous fold' })
+
+vim.keymap.set('n', 'za', function()
+  local line = vim.fn.getline '.'
+  local is_open = vim.fn.foldclosed '.' == -1
+  local on_blank = line:match '^%s*$'
+  -- In Vue files, level 1 is the whole <script>, <template> or <style> block
+  local only_in_section = vim.bo.filetype == 'vue' and vim.fn.foldlevel '.' == 1 and not line:match '^<'
+  if is_open and (on_blank or only_in_section) then
+    toggle_fold_at 'zj'
+  else
+    vim.cmd('normal! ' .. (vim.v.count > 0 and vim.v.count or '') .. 'za')
+  end
+end, { desc = 'Toggle fold (next fold when not in a smaller one)' })
 
 -- [[ Basic Keymaps ]]
 
