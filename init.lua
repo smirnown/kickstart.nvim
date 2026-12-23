@@ -275,7 +275,21 @@ require('lazy').setup({
   },
 
   -- "gc" to comment visual regions/lines
-  { 'numToStr/Comment.nvim', opts = {} },
+  {
+    'numToStr/Comment.nvim',
+    opts = {
+      -- Parse embedded languages so Vue <script> blocks get JS/TS comments
+      pre_hook = function()
+        local parser = vim.treesitter.get_parser(0, nil, { error = false })
+        if parser then
+          parser:parse(true)
+        else
+          -- Comment.nvim errors when there is no parser, so use Neovim's comment style
+          return vim.bo.commentstring
+        end
+      end,
+    },
+  },
 
   -- Fuzzy Finder (files, lsp, etc)
   {
